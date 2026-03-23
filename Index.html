@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoWater OS - Shymkent</title>
+    <style>
+        /* ==================== ПЕРЕМЕННЫЕ ==================== */
+        :root {
+            --bg-base: #0f172a;
+            --bg-panel: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-water: #0ea5e9;
+            --accent-ai: #8b5cf6;
+            --alert-red: #ef4444;
+            --success-green: #10b981;
+            --warning-yellow: #f59e0b;
+            --border-color: #334155;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, sans-serif;
+            margin: 0;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ==================== МОБИЛЬНЫЙ HEADER ==================== */
+        .mobile-header {
+            display: none; /* Скрыт на ПК */
+            background-color: var(--bg-panel);
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            align-items: center;
+            justify-content: space-between;
+            z-index: 50;
+        }
+        
+        .mobile-logo {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--accent-water);
+        }
+
+        .menu-toggle {
+            background: none;
+            border: none;
+            color: var(--text-main);
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        /* Затемнение фона при открытом меню на телефоне */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 90;
+        }
+
+        /* ==================== САЙДБАР ==================== */
+        .sidebar {
+            width: 280px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border-color);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            transition: transform 0.3s ease;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 800;
+            margin-bottom: 30px;
+            background: linear-gradient(90deg, var(--accent-water), #38bdf8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-menu { list-style: none; padding: 0; margin: 0; }
+        .nav-menu li {
+            padding: 14px 16px; margin-bottom: 8px; border-radius: 8px;
+            cursor: pointer; color: var(--text-muted); transition: 0.2s; font-weight: 500;
+        }
+        .nav-menu li:hover { background-color: rgba(255, 255, 255, 0.05); color: var(--text-main); }
+        .nav-menu li.active {
+            background-color: rgba(14, 165, 233, 0.15); color: var(--accent-water);
+            border-left: 4px solid var(--accent-water);
+        }
+
+        .badge-ai {
+            background: var(--accent-ai); color: white; padding: 2px 8px;
+            border-radius: 12px; font-size: 12px; float: right;
+        }
+
+        /* ==================== ОСНОВНОЙ КОНТЕНТ ==================== */
+        .main-content { flex: 1; padding: 30px 40px; overflow-y: auto; }
+        .header { margin-bottom: 30px; }
+        .header h1 { margin: 0; font-size: 26px; }
+        .breadcrumbs { color: var(--text-muted); font-size: 14px; margin-bottom: 8px; }
+        
+        .card {
+            background-color: var(--bg-panel); border: 1px solid var(--border-color);
+            border-radius: 16px; padding: 24px; margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 25px; }
+        
+        /* Кнопки и текст */
+        .btn-glow {
+            width: 100%; padding: 12px; background: transparent; border: 1px solid var(--accent-water);
+            color: var(--accent-water); border-radius: 8px; cursor: pointer; transition: 0.3s;
+        }
+        .btn-glow:hover { background: var(--accent-water); color: var(--bg-base); }
+        .stat-value { font-size: 32px; font-weight: bold; margin: 10px 0; color: var(--accent-water); }
+        .detail-row { display: flex; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+
+        /* Прогресс-бары для районов */
+        .district-row { margin-bottom: 15px; }
+        .district-name { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px; }
+        .progress-bar { width: 100%; height: 8px; background: var(--bg-base); border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--accent-water); border-radius: 4px; }
+
+        /* Таблица */
+        .data-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .data-table th, .data-table td { padding: 12px; border-bottom: 1px solid var(--border-color); }
+        .status-pill { padding: 4px 10px; border-radius: 12px; font-size: 12px; }
+        .status-paid { background: rgba(16, 185, 129, 0.2); color: var(--success-green); }
+        .status-unpaid { background: rgba(239, 68, 68, 0.2); color: var(--alert-red); }
+
+        /* ==================== АДАПТИВНОСТЬ (Медиазапросы) ==================== */
+        @media (max-width: 992px) {
+            .dashboard-grid { grid-template-columns: 1fr; } /* Одна колонка на планшетах */
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .mobile-header { display: flex; }
+            .main-content { padding: 20px; }
+            
+            /* Прячем сайдбар за пределы экрана */
+            .sidebar {
+                position: fixed; top: 0; bottom: 0; left: 0;
+                transform: translateX(-100%); /* Убран влево */
+            }
+            /* Класс для открытия сайдбара */
+            .sidebar.active { transform: translateX(0); }
+            .sidebar-overlay.active { display: block; }
+            
+            .header h1 { font-size: 22px; }
+            .card { padding: 15px; }
+            
+            /* Делаем таблицу скроллируемой по горизонтали */
+            .table-container { overflow-x: auto; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="mobile-header">
+        <div class="mobile-logo">AutoWater OS</div>
+        <button class="menu-toggle" id="menuToggle">☰</button>
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="logo" style="margin-top: 10px;">AutoWater OS</div>
+        <ul class="nav-menu" id="mainMenu">
+            <li class="active" data-target="dashboard">Дашборд (Квартира)</li>
+            <li data-target="general-stats">Общая статистика</li>
+            <li data-target="analytics">Аномалии от ИИ <span class="badge-ai">2</span></li>
+            <li data-target="reports">Отчеты</li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+
+        <section id="dashboard" class="page-section">
+            <header class="header">
+                <div class="breadcrumbs">Шымкент / <span id="bread-district">...</span> / <span id="bread-address">...</span></div>
+                <h1>Статистика объекта <span id="dash-owner-name" style="color: var(--text-muted); font-size: 18px; margin-left: 10px;"></span></h1>
+
+                <div style="display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;">
+                    <select id="select-district" style="flex: 1; padding: 10px; background: var(--bg-base); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; outline: none;">
+                        <option value="">1. Район...</option>
+                    </select>
+                    
+                    <select id="select-street" disabled style="flex: 1; padding: 10px; background: var(--bg-base); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; outline: none;">
+                        <option value="">2. Улица...</option>
+                    </select>
+
+                    <select id="select-house" disabled style="flex: 1; padding: 10px; background: var(--bg-base); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; outline: none;">
+                        <option value="">3. Дом...</option>
+                    </select>
+
+                    <select id="select-apartment" disabled style="flex: 1; padding: 10px; background: var(--bg-base); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; outline: none;">
+                        <option value="">4. Квартира...</option>
+                    </select>
+                </div>
+            </header>
+
+            <div class="dashboard-grid">
+                <div class="card">
+                    <span style="color: var(--text-muted)">Последние показания счетчика</span>
+                    <div class="stat-value" id="dash-reading">0.00 <span style="font-size: 18px;">м³</span></div>
+                    
+                    <div class="detail-row"><span>Серийный номер:</span><span id="dash-serial">Нет данных</span></div>
+                    <div class="detail-row"><span>Задолженность:</span><span id="dash-debt">Нет данных</span></div>
+                    <div class="detail-row"><span>Статус счетчика:</span><span id="dash-status" style="color: var(--success-green);">В сети</span></div>
+                    
+                    <button class="btn-glow" style="margin-top: 20px;">Запросить свежие данные</button>
+                </div>
+                
+                <div class="card">
+                    <h3>График потребления</h3>
+                    <div style="height: 200px; display: flex; align-items: flex-end; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                        <div class="bar" style="flex:1; background: var(--accent-water); height: 40%; border-radius: 4px;"></div>
+                        <div class="bar" style="flex:1; background: var(--accent-water); height: 60%; border-radius: 4px;"></div>
+                        <div class="bar" style="flex:1; background: var(--accent-water); height: 50%; border-radius: 4px;"></div>
+                        <div class="bar" style="flex:1; background: var(--accent-water); height: 80%; border-radius: 4px;"></div>
+                        <div class="bar" style="flex:1; background: var(--accent-water); height: 90%; border-radius: 4px;"></div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-top: 10px; color: var(--text-muted); font-size: 12px;">
+                        <span>Май</span><span>Июн</span><span>Июл</span><span>Авг</span><span>Сен</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="general-stats" class="page-section" style="display: none;">
+            <header class="header">
+                <div class="breadcrumbs">Шымкент / Сводка по городу</div>
+                <h1>Общая статистика по районам</h1>
+            </header>
+            <div class="dashboard-grid">
+                <div class="card" style="border-top: 4px solid var(--accent-ai);">
+                    <h3 style="margin-top: 0;">AI Прогноз на месяц (+15%)</h3>
+                    <div class="stat-value" id="total-forecast-val" style="color: var(--accent-ai);">Загрузка...</div>
+                    <p style="color: var(--text-muted); font-size: 14px;">Ожидается рост потребления в связи с поливным сезоном в частном секторе.</p>
+                </div>
+                
+                <div class="card">
+                    <h3 style="margin-top: 0; margin-bottom: 20px;">Потребление по районам (м³)</h3>
+                    
+                    <div id="districts-stats-container">
+                        <span style="color: var(--text-muted)">Анализ данных со счетчиков...</span>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <section id="analytics" class="page-section" style="display: none;">
+            <header class="header">
+                <h1>Аномалии от ИИ</h1>
+            </header>
+            
+            <div id="anomalies-container">
+                <span style="color: var(--text-muted)">Подключение к нейросети и загрузка инцидентов...</span>
+            </div>
+        </section>
+
+        <section id="reports" class="page-section" style="display: none;">
+            <header class="header">
+                <h1>Отчеты и биллинг</h1>
+            </header>
+            <div class="card table-container" style="padding: 0;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Район</th>
+                            <th>Адрес (Квартира)</th>
+                            <th>Расход</th>
+                            <th>Статус оплаты</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Аль-Фарабийский</td>
+                            <td>Байдибек Би, 45, кв 12</td>
+                            <td>14.5 м³</td>
+                            <td><span class="status-pill status-paid">Оплачено</span></td>
+                        </tr>
+                        <tr>
+                            <td>Абайский</td>
+                            <td>мкр. Нурсат, 112, кв 5</td>
+                            <td>8.2 м³</td>
+                            <td><span class="status-pill status-unpaid">Долг</span></td>
+                        </tr>
+                        <tr>
+                            <td>Туранский</td>
+                            <td>ул. Курмангазы, 14</td>
+                            <td>35.0 м³</td>
+                            <td><span class="status-pill status-unpaid">Долг (2 мес)</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+<script>
+        // ==========================================
+        // 1. ЛОГИКА ИНТЕРФЕЙСА (МЕНЮ И ВКЛАДКИ)
+        // ==========================================
+        const menuItems = document.querySelectorAll('#mainMenu li');
+        const pageSections = document.querySelectorAll('.page-section');
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+
+        // Функция закрытия мобильного меню
+        function closeMobileMenu() {
+            sidebar.classList.remove('active');
+            overlay.classList.remove('active');
+        }
+
+        menuItems.forEach(item => {
+            item.addEventListener('click', function() {
+                menuItems.forEach(i => i.classList.remove('active'));
+                this.classList.add('active');
+
+                pageSections.forEach(section => { section.style.display = 'none'; });
+
+                const targetId = this.getAttribute('data-target');
+                document.getElementById(targetId).style.display = 'block';
+
+                // Если кликнули на телефоне — закрываем меню после выбора
+                if (window.innerWidth <= 768) {
+                    closeMobileMenu();
+                }
+            });
+        });
+
+        // Логика мобильного меню (бургер)
+        const menuToggle = document.getElementById('menuToggle');
+        
+        menuToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('active');
+            overlay.classList.toggle('active');
+        });
+
+        // Закрытие меню при клике на затемненный фон
+        overlay.addEventListener('click', closeMobileMenu);
+
+
+        // ==========================================
+        // 2. ИНТЕГРАЦИЯ С БЭКЕНДОМ (ДАННЫЕ ИЗ БАЗЫ)
+        // ==========================================
+
+        // Функция для загрузки данных в таблицу "Отчеты"
+        // Функция для загрузки данных в таблицу "Отчеты"
+        async function loadReports() {
+            try {
+                // 1. Стучимся на сервер за квартирами И за районами
+                const aptRes = await fetch('http://127.0.0.1:8080/api/apartments/');
+                const distRes = await fetch('http://127.0.0.1:8080/api/districts/');
+                
+                const aptData = await aptRes.json();
+                const distData = await distRes.json();
+                
+                // Извлекаем массивы
+                const apartments = aptData.results || aptData; 
+                const districts = distData.results || distData;
+
+                const tableBody = document.querySelector('#reports .data-table tbody');
+                tableBody.innerHTML = ''; // Очищаем старые данные
+
+                apartments.forEach(apt => {
+                    // 2. Ищем текстовое название района по его ID
+                    const districtObj = districts.find(d => d.id === apt.district);
+                    const districtName = districtObj ? districtObj.name : 'Неизвестно';
+
+                    const meterReading = apt.meter ? apt.meter.current_reading : 'Нет счетчика';
+                    
+                    const statusHtml = apt.has_debt 
+                        ? '<span class="status-pill status-unpaid">Долг</span>'
+                        : '<span class="status-pill status-paid">Оплачено</span>';
+
+                    // 3. Вставляем districtName вместо apt.district
+                    const row = `
+                        <tr>
+                            <td>${districtName}</td>
+                            <td>${apt.address} <br><small style="color: var(--text-muted)">${apt.owner_name}</small></td>
+                            <td>${meterReading} м³</td>
+                            <td>${statusHtml}</td>
+                        </tr>
+                    `;
+                    tableBody.innerHTML += row;
+                });
+            } catch (error) {
+                console.error("Ошибка при загрузке данных с бэкенда:", error);
+            }
+        }
+
+        // Запускаем функцию сразу после загрузки страницы
+        loadReports();
+
+// ==========================================
+        // 3. ЛОГИКА ДАШБОРДА (КАСКАДНЫЕ ФИЛЬТРЫ И ГРАФИК)
+        // ==========================================
+        let globalDistricts = [];
+        let globalApartments = [];
+
+        async function initDashboardFilters() {
+            try {
+                const distRes = await fetch('http://127.0.0.1:8080/api/districts/');
+                const aptRes = await fetch('http://127.0.0.1:8080/api/apartments/');
+                
+                // Читаем ответ сервера только ОДИН раз (вот тут была ошибка)
+                const distData = await distRes.json();
+                const aptData = await aptRes.json();
+                
+                globalDistricts = distData.results || distData;
+                let rawApartments = aptData.results || aptData;
+
+                // Пилим строку адреса на части для фильтров
+                globalApartments = rawApartments.map(apt => {
+                    const parts = apt.address.split(', ');
+                    return {
+                        ...apt,
+                        street: parts[0] || 'Неизвестно',
+                        house: parts[1] || 'Нет дома',
+                        room: parts[2] || 'Нет кв'
+                    };
+                });
+
+                // Заполняем Районы
+                const distSelect = document.getElementById('select-district');
+                globalDistricts.forEach(d => {
+                    distSelect.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+                });
+
+                // Отправляем скачанные данные в наш новый калькулятор Общей Статистики
+                updateGeneralStats(globalDistricts, globalApartments);
+
+                // --- Загружаем аномалии ---
+                loadAnomalies();
+
+            } catch (error) { 
+                console.error("Ошибка:", error); 
+            }
+        }
+
+        // Вспомогательная функция для получения уникальных значений
+        function getUnique(array, key) {
+            return [...new Set(array.map(item => item[key]))];
+        }
+
+        // --- ЛОГИКА КАДКАДНЫХ СПИСКОВ ---
+
+        // 1. Выбрали РАЙОН -> Грузим УЛИЦЫ
+        document.getElementById('select-district').addEventListener('change', function() {
+            const distId = this.value;
+            const streetSel = document.getElementById('select-street');
+            document.getElementById('select-house').disabled = true;
+            document.getElementById('select-apartment').disabled = true;
+
+            if (!distId) { streetSel.disabled = true; return; }
+
+            const aptsInDistrict = globalApartments.filter(a => a.district == distId);
+            const uniqueStreets = getUnique(aptsInDistrict, 'street');
+
+            streetSel.innerHTML = '<option value="">2. Улица...</option>';
+            uniqueStreets.forEach(s => streetSel.innerHTML += `<option value="${s}">${s}</option>`);
+            streetSel.disabled = false;
+        });
+
+        // 2. Выбрали УЛИЦУ -> Грузим ДОМА
+        document.getElementById('select-street').addEventListener('change', function() {
+            const streetName = this.value;
+            const distId = document.getElementById('select-district').value;
+            const houseSel = document.getElementById('select-house');
+            document.getElementById('select-apartment').disabled = true;
+
+            if (!streetName) { houseSel.disabled = true; return; }
+
+            const aptsInStreet = globalApartments.filter(a => a.district == distId && a.street === streetName);
+            const uniqueHouses = getUnique(aptsInStreet, 'house');
+
+            houseSel.innerHTML = '<option value="">3. Дом...</option>';
+            uniqueHouses.forEach(h => houseSel.innerHTML += `<option value="${h}">${h}</option>`);
+            houseSel.disabled = false;
+        });
+
+        // 3. Выбрали ДОМ -> Грузим КВАРТИРЫ
+        document.getElementById('select-house').addEventListener('change', function() {
+            const houseName = this.value;
+            const streetName = document.getElementById('select-street').value;
+            const distId = document.getElementById('select-district').value;
+            const aptSel = document.getElementById('select-apartment');
+
+            if (!houseName) { aptSel.disabled = true; return; }
+
+            const finalApts = globalApartments.filter(a => a.district == distId && a.street === streetName && a.house === houseName);
+
+            aptSel.innerHTML = '<option value="">4. Квартира...</option>';
+            finalApts.forEach(a => aptSel.innerHTML += `<option value="${a.id}">${a.room}</option>`);
+            aptSel.disabled = false;
+        });
+
+        // 4. Выбрали КВАРТИРУ -> ОБНОВЛЯЕМ ДАШБОРД И ГРАФИК
+        document.getElementById('select-apartment').addEventListener('change', function() {
+            const aptId = this.value;
+            if (!aptId) return;
+
+            const apt = globalApartments.find(a => a.id == aptId);
+            const dist = globalDistricts.find(d => d.id == apt.district);
+
+            // Тексты
+            document.getElementById('bread-district').textContent = dist.name;
+            document.getElementById('bread-address').textContent = apt.address;
+            document.getElementById('dash-owner-name').textContent = `(Владелец: ${apt.owner_name})`;
+
+            // Долг
+            const debtEl = document.getElementById('dash-debt');
+            debtEl.textContent = apt.has_debt ? 'Есть долг' : 'Оплачено';
+            debtEl.style.color = apt.has_debt ? 'var(--alert-red)' : 'var(--text-muted)';
+
+            // Данные счетчика
+            if (apt.meter) {
+                document.getElementById('dash-reading').innerHTML = `${apt.meter.current_reading} <span style="font-size: 18px;">м³</span>`;
+                document.getElementById('dash-serial').textContent = apt.meter.serial_number;
+                
+                const statusEl = document.getElementById('dash-status');
+                statusEl.textContent = apt.meter.is_online ? 'В сети' : 'Нет связи';
+                statusEl.style.color = apt.meter.is_online ? 'var(--success-green)' : 'var(--alert-red)';
+            }
+
+            // === ОЖИВЛЯЕМ ГРАФИК ===
+            updateChart();
+        });
+
+        // Функция случайной генерации высоты столбцов (имитация истории)
+        function updateChart() {
+            const bars = document.querySelectorAll('.dashboard-grid .bar');
+            bars.forEach(bar => {
+                // Генерируем случайную высоту от 10% до 100%
+                const randomHeight = Math.floor(Math.random() * 90) + 10;
+                bar.style.height = `${randomHeight}%`;
+                
+                // Если расход слишком большой (больше 85%), красим столбец в красный
+                if (randomHeight > 85) {
+                    bar.style.background = 'linear-gradient(180deg, var(--alert-red) 0%, rgba(239, 68, 68, 0.1) 100%)';
+                } else {
+                    bar.style.background = 'linear-gradient(180deg, var(--accent-water) 0%, rgba(14, 165, 233, 0.1) 100%)';
+                }
+            });
+        }
+
+        initDashboardFilters();
+
+        // ==========================================
+        // 4. ЛОГИКА ОБЩЕЙ СТАТИСТИКИ (КАЛЬКУЛЯТОР РАЙОНОВ)
+        // ==========================================
+        function updateGeneralStats(districts, apartments) {
+            let districtTotals = [];
+            let totalCityConsumption = 0;
+
+            // 1. Считаем сумму расхода по каждому району
+            districts.forEach(dist => {
+                const aptsInDist = apartments.filter(a => a.district == dist.id);
+                let totalDist = 0;
+                
+                aptsInDist.forEach(apt => {
+                    if (apt.meter && apt.meter.current_reading) {
+                        totalDist += parseFloat(apt.meter.current_reading);
+                    }
+                });
+
+                districtTotals.push({ name: dist.name, total: totalDist });
+                totalCityConsumption += totalDist;
+            });
+
+            // 2. Ищем район с максимальным потреблением (чтобы он был 100% полоски)
+            const maxDistTotal = Math.max(...districtTotals.map(d => d.total));
+
+            // 3. Рисуем полоски
+            const container = document.getElementById('districts-stats-container');
+            container.innerHTML = ''; // Очищаем текст "Анализ..."
+
+            // Сортируем районы по убыванию расхода (кто больше потратил - тот сверху)
+            districtTotals.sort((a, b) => b.total - a.total);
+
+            districtTotals.forEach(dist => {
+                // Высчитываем ширину полоски в процентах
+                let widthPercent = maxDistTotal > 0 ? (dist.total / maxDistTotal) * 100 : 0;
+                // Красиво форматируем число (до 2 знаков после запятой)
+                let formattedTotal = dist.total.toFixed(2);
+                
+                // Самый "прожорливый" район подсвечиваем фиолетовым ИИ-цветом
+                let colorClass = widthPercent === 100 ? 'var(--accent-ai)' : 'var(--accent-water)';
+
+                let rowHtml = `
+                    <div class="district-row">
+                        <div class="district-name"><span>${dist.name} район</span><span>${formattedTotal}</span></div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${widthPercent}%; background: ${colorClass}; transition: width 1s ease-out;"></div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += rowHtml;
+            });
+
+            // 4. Обновляем карточку ИИ Прогноза (Сумма города + 15%)
+            let forecast = (totalCityConsumption * 1.15).toFixed(2);
+            document.getElementById('total-forecast-val').textContent = forecast + ' м³';
+        }
+
+        // ==========================================
+        // 5. ЛОГИКА АНОМАЛИЙ ИИ
+        // ==========================================
+        async function loadAnomalies() {
+            try {
+                // Запрашиваем инциденты у Джанго
+                const response = await fetch('http://127.0.0.1:8080/api/anomalies/');
+                const data = await response.json();
+                const anomalies = data.results || data;
+
+                const container = document.getElementById('anomalies-container');
+                container.innerHTML = ''; // Очищаем текст загрузки
+
+                // Обновляем кружок с цифрой в боковом меню!
+                const badge = document.querySelector('.badge-ai');
+                if (badge) badge.textContent = anomalies.length;
+
+                // Если всё чисто
+                if (anomalies.length === 0) {
+                    container.innerHTML = '<div class="card"><h3 style="color: var(--success-green);">✅ Система работает штатно. Аномалий не обнаружено.</h3></div>';
+                    return;
+                }
+
+                // Перебираем все инциденты и рисуем карточки
+                anomalies.forEach(anomaly => {
+                    // Ищем квартиру, к которой привязан счетчик из аномалии
+                    const apt = globalApartments.find(a => a.meter && a.meter.id === anomaly.meter);
+                    
+                    // Формируем красивый адрес
+                    let addressText = 'Адрес уточняется...';
+                    if (apt) {
+                        const dist = globalDistricts.find(d => d.id == apt.district);
+                        const distName = dist ? dist.name : '';
+                        addressText = `${distName} р-н, ${apt.address}`;
+                    }
+
+                    // Настраиваем цвета и тексты в зависимости от уровня угрозы
+                    let mainColor = 'var(--accent-water)';
+                    let badgeStyle = '';
+                    let badgeText = '';
+                    let btnText = 'Проверить';
+
+                    if (anomaly.risk_level === 'critical') {
+                        mainColor = 'var(--alert-red)';
+                        badgeStyle = 'background: rgba(239,68,68,0.2); color: #fca5a5;';
+                        badgeText = 'Критично (Утечка)';
+                        btnText = 'Направить бригаду';
+                    } else if (anomaly.risk_level === 'warning') {
+                        mainColor = '#f59e0b'; // Желтый цвет
+                        badgeStyle = 'background: rgba(245, 158, 11, 0.2); color: #fcd34d;';
+                        badgeText = 'Внимание (Вмешательство)';
+                        btnText = 'Назначить инспекцию';
+                    } else {
+                        mainColor = 'var(--accent-ai)'; // Фиолетовый
+                        badgeStyle = 'background: rgba(139, 92, 246, 0.2); color: #c4b5fd;';
+                        badgeText = 'AI Прогноз';
+                        btnText = 'Сформировать отчет';
+                    }
+
+                    // Рисуем карточку
+                    const cardHtml = `
+                    <div class="card" style="border-left: 4px solid ${mainColor}; margin-bottom: 20px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <span style="padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; ${badgeStyle}">
+                                ${badgeText}
+                            </span>
+                            <span style="color: var(--text-muted); font-size: 12px;">Сегодня</span>
+                        </div>
+                        <h3 style="margin-top: 0; margin-bottom: 10px;">${addressText}</h3>
+                        <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 15px;">${anomaly.description}</p>
+                        <button class="btn-glow" style="border-color: ${mainColor}; color: ${mainColor}; width: auto; padding: 8px 16px;">
+                            ${btnText}
+                        </button>
+                    </div>
+                    `;
+                    container.innerHTML += cardHtml;
+                });
+
+            } catch (error) {
+                console.error("Ошибка при загрузке аномалий:", error);
+            }
+        }
+    </script>
+</body>
+</html>
