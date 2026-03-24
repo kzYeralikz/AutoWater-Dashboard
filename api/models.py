@@ -9,12 +9,14 @@ class District(models.Model):
 
 class Apartment(models.Model):
     district = models.ForeignKey(District, on_delete=models.CASCADE, related_name='apartments')
-    address = models.CharField(max_length=255, verbose_name="Адрес (Дом, Кв)")
-    owner_name = models.CharField(max_length=150, verbose_name="ФИО Владельца")
+    address = models.CharField(max_length=255)
+    owner_name = models.CharField(max_length=255)
+    # НОВОЕ ПОЛЕ:
+    phone_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     has_debt = models.BooleanField(default=False)
 
     def __str__(self):
-        return f"{self.district.name} - {self.address}"
+        return f"{self.address} ({self.owner_name})"
 
 class WaterMeter(models.Model):
     apartment = models.OneToOneField(Apartment, on_delete=models.CASCADE, related_name='meter')

@@ -218,7 +218,7 @@
                     <div class="detail-row"><span>Задолженность:</span><span id="dash-debt">Нет данных</span></div>
                     <div class="detail-row"><span>Статус счетчика:</span><span id="dash-status" style="color: var(--success-green);">В сети</span></div>
                     
-                    <button class="btn-glow" style="margin-top: 20px;">Запросить свежие данные</button>
+                    <button class="btn-glow" id="dash-btn-ping" style="width: auto; padding: 10px 20px;">Запросить свежие данные</button>
                 </div>
                 
                 <div class="card">
@@ -451,6 +451,42 @@
                 console.error("Ошибка:", error); 
             }
         }
+
+        // === ЛОГИКА АДМИНА: Кнопка Пинга на Дашборде ===
+        document.getElementById('dash-btn-ping').addEventListener('click', async function() {
+            // Нам нужно знать, какая квартира сейчас выбрана в фильтре
+            const aptId = document.getElementById('select-apartment').value;
+            if (!aptId) return alert("Сначала выберите квартиру!");
+
+            this.textContent = 'Связь...';
+            this.disabled = true;
+
+            try {
+                // Шлем запрос на ping_meter
+                const response = await fetch(`http://127.0.0.1:8080/api/apartments/${aptId}/ping_meter/`, {
+                    method: 'POST'
+                });
+                
+                if (!response.ok) throw new Error();
+                const freshMeter = await response.json();
+
+                // Обновляем Дашборд реальными цифрами
+                document.getElementById('dash-reading').innerHTML = `${freshMeter.current_reading} <span style="font-size: 18px;">м³</span>`;
+                
+                const statusEl = document.getElementById('dash-status');
+                statusEl.textContent = freshMeter.is_online ? 'В сети' : 'Нет связи';
+                statusEl.style.color = freshMeter.is_online ? 'var(--success-green)' : 'var(--alert-red)';
+
+                // График пусть пока прыгает (имитируя историю), как и раньше
+                updateChart();
+
+            } catch (e) {
+                alert("Ошибка связи со счетчиком через API.");
+            } finally {
+                this.textContent = 'Запросить свежие данные';
+                this.disabled = false;
+            }
+        });
 
         // Вспомогательная функция для получения уникальных значений
         function getUnique(array, key) {

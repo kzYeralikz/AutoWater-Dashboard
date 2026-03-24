@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoWater - Личный кабинет</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #0ea5e9;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container { width: 100%; max-width: 400px; }
+
+        /* Авторизация */
+        #login-screen { text-align: center; margin-top: 50px; }
+        input {
+            width: 100%; padding: 15px; margin: 10px 0;
+            background: var(--card); border: 1px solid #334155;
+            color: white; border-radius: 12px; box-sizing: border-box;
+        }
+
+        /* Карточки */
+        .card {
+            background: var(--card); border-radius: 20px;
+            padding: 20px; margin-bottom: 15px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .balance-card {
+            background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+            color: white;
+        }
+
+        .stat-val { font-size: 32px; font-weight: bold; margin: 10px 0; }
+        .label { color: var(--muted); font-size: 14px; }
+
+        button {
+            width: 100%; padding: 15px; border-radius: 12px;
+            border: none; font-weight: bold; cursor: pointer;
+            transition: 0.3s; margin-top: 10px;
+        }
+
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+
+        .status-badge {
+            padding: 5px 10px; border-radius: 20px; font-size: 12px;
+            float: right; font-weight: bold;
+        }
+
+        #main-ui { display: none; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="login-screen">
+            <h1 style="color: var(--accent)">AutoWater</h1>
+            <div id="form-login">
+                <p>Личный кабинет жителя Шымкента</p>
+                <label class="label" style="display:block; text-align:left; margin-bottom:5px;">Номер телефона</label>
+                <input type="text" id="login-phone" placeholder="+7 (777) 123-45-67">
+                <button class="btn-primary" onclick="authLogin()">Войти в систему</button>
+                <p style="font-size: 12px; color: var(--muted); margin-top: 20px;">
+                    Для теста используйте номер телефона из базы админа
+                </p>
+            </div>
+        </div>
+
+        <div id="main-ui">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <span id="client-name">Загрузка...</span>
+                <button onclick="location.reload()" style="width: auto; padding: 5px 10px; margin: 0; font-size: 12px;">Выйти</button>
+            </div>
+
+            <div class="card balance-card">
+                <span id="debt-status" class="status-badge" style="background: white; color: var(--accent);">Оплачено</span>
+                <div class="label" style="color: rgba(255,255,255,0.7)">К оплате за месяц</div>
+                <div class="stat-val" id="client-bill">0 ₸</div>
+                <div style="font-size: 14px;" id="client-address">...</div>
+            </div>
+
+            <div class="card">
+                <div class="label">Текущие показания <span id="client-online-status" class="status-badge" style="background: var(--success); color: white; margin-right: -10px;">В сети</span></div>
+                <div class="stat-val" style="color: var(--accent);" id="client-reading">0.00 м³</div>
+                <div class="label">Серийный номер: <span id="client-serial" style="color: white;">...</span></div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button class="btn-outline" onclick="requestFreshData()" id="btn-ping" style="margin:0; padding: 10px;">Запросить свежие данные</button>
+                    <button class="btn-outline" onclick="alert('Передача показаний вручную в разработке')" style="margin:0; padding: 10px;">Передать показания</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Услуги</h3>
+                <button class="btn-primary" onclick="alert('Перенаправление на Kaspi.kz...')">Оплатить через Kaspi</button>
+                <button class="btn-outline" style="border-color: var(--danger); color: var(--danger);" onclick="reportLeak()">Сообщить об утечке</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentApartmentId = null;
+
+        async function authLogin() {
+            const phone = document.getElementById('login-phone').value;
+            if(!phone) return alert("Введите номер телефона!");
+
+            try {
+                // Шлем запрос на наш эндпоинт поиска по телефону
+                const res = await fetch('http://127.0.0.1:8080/api/apartments/login_by_phone/', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ phone: phone })
+                });
+
+                if (res.ok) {
+                    const apt = await res.json();
+                    renderClientUI(apt);
+                } else {
+                    alert("Житель с таким номером не найден в базе Водоканала.");
+                }
+            } catch (e) {
+                alert("Ошибка сервера. Проверьте, запущен ли Django.");
+            }
+        }
+
+        function renderClientUI(apt) {
+            currentApartmentId = apt.id;
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-ui').style.display = 'block';
+            
+            // Синхронизируем данные из базы
+            document.getElementById('client-name').textContent = apt.owner_name;
+            document.getElementById('client-address').textContent = apt.address;
+            
+            if (apt.meter) {
+                document.getElementById('client-reading').textContent = apt.meter.current_reading + ' м³';
+                document.getElementById('client-serial').textContent = apt.meter.serial_number;
+                // Тариф 150 тг за куб
+                document.getElementById('client-bill').textContent = (parseFloat(apt.meter.current_reading) * 150).toLocaleString() + ' ₸';
+            }
+        }
+    </script>
+</body>
+</html>
