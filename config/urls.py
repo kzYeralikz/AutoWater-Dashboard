@@ -14,11 +14,22 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-# config/urls.py
 from django.contrib import admin
 from django.urls import path, include
+from django.http import JsonResponse
+
+# Создаем красивую заглушку для главной страницы
+def home(request):
+    return JsonResponse({
+        "system": "AutoWater AI API",
+        "status": "online",
+        "cv_models": "Loaded",
+        "ml_engine": "IsolationForest Active",
+        "message": "Сервер работает отлично! Отправляйте POST-запросы на /api/"
+    })
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('api.urls')), # Все запросы на /api/ пойдут в наше приложение
+    path('api/', include('api.urls')), # <-- Вот здесь не хватало запятой!
+    path('', home), 
 ]

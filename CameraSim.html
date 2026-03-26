@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Симулятор ESP32-CAM</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: white; padding: 40px; display: flex; justify-content: center; }
+        .card { background: #1e293b; padding: 30px; border-radius: 15px; width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        input, button { width: 100%; margin-top: 15px; padding: 10px; border-radius: 8px; box-sizing: border-box; }
+        button { background: #0ea5e9; color: white; border: none; font-weight: bold; cursor: pointer; }
+        pre { background: #000; padding: 15px; border-radius: 8px; color: #22c55e; overflow-x: auto; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2 style="margin-top: 0; color: #0ea5e9;">📷 Симулятор ESP32-CAM</h2>
+        <p style="color: #94a3b8; font-size: 14px;">Этот пульт притворяется микроконтроллером и шлет POST-запрос с картинкой в твой Django.</p>
+
+        <label>ID Квартиры (куда шлем):</label>
+        <input type="number" id="apt-id" value="1">
+
+        <label style="display: block; margin-top: 15px;">Выберите фото счетчика:</label>
+        <input type="file" id="image-file" accept="image/*" style="background: #334155; color: white; border: none;">
+
+        <button onclick="simulateCameraScan()">📸 Отправить фото на сервер</button>
+
+        <h4 style="margin-bottom: 5px;">Ответ от ИИ-сервера (Джанго):</h4>
+        <pre id="server-log">Ожидание отправки...</pre>
+    </div>
+
+    <script>
+        async function simulateCameraScan() {
+            const aptId = document.getElementById('apt-id').value;
+            const fileInput = document.getElementById('image-file');
+            const logPanel = document.getElementById('server-log');
+
+            if (!fileInput.files[0]) {
+                return alert("Сначала выберите файл с картинкой!");
+            }
+
+            // Упаковываем картинку так, как это сделала бы ESP32 (multipart/form-data)
+            const formData = new FormData();
+            formData.append('image', fileInput.files[0]);
+
+            logPanel.textContent = "Отправка картинки в нейросеть...";
+
+            try {
+                // Стучимся в твой локальный Джанго
+                const response = await fetch(`http://127.0.0.1:8080/api/apartments/${aptId}/upload_meter_image/`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                // Красиво выводим ответ от сервера
+                logPanel.textContent = JSON.stringify(result, null, 2);
+                
+            } catch (error) {
+                logPanel.textContent = "Ошибка сети: Сервер не запущен или упал.\n" + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
